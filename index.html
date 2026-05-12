@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuickNotes</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a24;
+    --surface2: #23232f;
+    --border: #2e2e3e;
+    --accent: #7c6af7;
+    --accent2: #a78bfa;
+    --text: #e2e2f0;
+    --muted: #6b6b8a;
+    --danger: #f87171;
+    --tag-colors: #7c6af7, #34d399, #fb923c, #60a5fa, #f472b6, #facc15;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem;
+  }
+
+  header {
+    width: 100%;
+    max-width: 720px;
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+
+  header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.5px; }
+  header h1 span { color: var(--accent2); }
+  header p { color: var(--muted); font-size: 0.85rem; }
+
+  .composer {
+    width: 100%;
+    max-width: 720px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+    transition: border-color 0.2s;
+  }
+  .composer:focus-within { border-color: var(--accent); }
+
+  textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 0.95rem;
+    font-family: inherit;
+    resize: none;
+    min-height: 80px;
+    line-height: 1.6;
+  }
+
+  textarea::placeholder { color: var(--muted); }
+
+  .composer-hint {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .composer-hint code {
+    background: var(--surface2);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: var(--accent2);
+  }
+
+  .composer-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .tag-preview { display: flex; gap: 0.4rem; flex-wrap: wrap; min-height: 24px; }
+
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.45rem 1rem;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  button:active { transform: scale(0.97); }
+
+  .btn-add {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-add:hover { opacity: 0.88; }
+  .btn-add:disabled { opacity: 0.4; cursor: default; }
+
+  .btn-ghost {
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { color: var(--text); }
+
+  .controls {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .search-wrap {
+    flex: 1;
+    min-width: 180px;
+    position: relative;
+  }
+
+  .search-wrap input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.85rem;
+    padding: 0.45rem 0.75rem 0.45rem 2rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-wrap input::placeholder { color: var(--muted); }
+
+  .search-icon {
+    position: absolute;
+    left: 0.6rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 0.9rem;
+    pointer-events: none;
+  }
+
+  .tag-filters { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 20px;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    transition: opacity 0.15s, border-color 0.15s;
+    user-select: none;
+  }
+  .tag:hover { opacity: 0.85; }
+  .tag.active { border-color: currentColor; }
+
+  .count-badge {
+    font-size: 0.65rem;
+    opacity: 0.7;
+    font-weight: 700;
+  }
+
+  .notes-list {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .note-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.1rem;
+    position: relative;
+    animation: slideIn 0.2s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .note-card:hover { border-color: #3e3e54; }
+
+  .note-body {
+    font-size: 0.93rem;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .note-body .inline-tag {
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .note-body .inline-tag:hover { text-decoration: underline; }
+
+  .note-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.65rem;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .note-tags { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+
+  .note-time {
+    font-size: 0.72rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .btn-delete {
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.8rem;
+    padding: 2px 6px;
+    border-radius: 5px;
+  }
+  .btn-delete:hover { background: rgba(248,113,113,0.15); color: var(--danger); }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 3rem 0;
+    font-size: 0.9rem;
+  }
+  .empty span { font-size: 2.5rem; display: block; margin-bottom: 0.75rem; }
+
+  .stats {
+    font-size: 0.75rem;
+    color: var(--muted);
+    width: 100%;
+    max-width: 720px;
+    text-align: right;
+    margin-bottom: 0.5rem;
+  }
+
+  .export-row {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 1.5rem;
+  }
+
+  mark {
+    background: rgba(124,106,247,0.3);
+    color: inherit;
+    border-radius: 2px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Quick<span>Notes</span></h1>
+  <p>type a note · use #tags · search instantly</p>
+</header>
+
+<div class="composer">
+  <textarea id="noteInput" placeholder="What's on your mind? Use #tags to organise…" rows="3"></textarea>
+  <div class="composer-hint">
+    Tip: add <code>#work</code> <code>#idea</code> <code>#todo</code> or any <code>#tag</code> anywhere in your note.
+  </div>
+  <div class="composer-footer">
+    <div class="tag-preview" id="tagPreview"></div>
+    <button class="btn-add" id="addBtn" onclick="addNote()" disabled>Add note</button>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="searchInput" placeholder="Search notes…" oninput="render()">
+  </div>
+  <div class="tag-filters" id="tagFilters"></div>
+  <button class="btn-ghost" onclick="clearFilter()" id="clearBtn" style="display:none">✕ Clear filter</button>
+</div>
+
+<div class="stats" id="stats"></div>
+<div class="notes-list" id="notesList"></div>
+
+<div class="export-row">
+  <button class="btn-ghost" onclick="exportJSON()">⬇ Export JSON</button>
+</div>
+
+<script>
+  const TAG_PALETTE = [
+    '#7c6af7','#34d399','#fb923c','#60a5fa',
+    '#f472b6','#facc15','#22d3ee','#a3e635'
+  ];
+
+  let notes = JSON.parse(localStorage.getItem('qn_notes') || '[]');
+  let activeTag = null;
+
+  const tagColor = (() => {
+    const map = {};
+    let i = 0;
+    return tag => {
+      if (!map[tag]) map[tag] = TAG_PALETTE[i++ % TAG_PALETTE.length];
+      return map[tag];
+    };
+  })();
+
+  // Pre-assign colors for existing tags so they stay consistent
+  getAllTags().forEach(t => tagColor(t));
+
+  function getAllTags() {
+    const set = new Set();
+    notes.forEach(n => n.tags.forEach(t => set.add(t)));
+    return [...set].sort();
+  }
+
+  function parseTags(text) {
+    return [...new Set((text.match(/#[\w]+/g) || []).map(t => t.toLowerCase()))];
+  }
+
+  function save() {
+    localStorage.setItem('qn_notes', JSON.stringify(notes));
+  }
+
+  function addNote() {
+    const text = document.getElementById('noteInput').value.trim();
+    if (!text) return;
+    const tags = parseTags(text);
+    tags.forEach(t => tagColor(t));
+    notes.unshift({ id: Date.now(), text, tags, created: new Date().toISOString() });
+    save();
+    document.getElementById('noteInput').value = '';
+    document.getElementById('addBtn').disabled = true;
+    document.getElementById('tagPreview').innerHTML = '';
+    render();
+  }
+
+  function deleteNote(id) {
+    notes = notes.filter(n => n.id !== id);
+    save();
+    render();
+  }
+
+  function setFilter(tag) {
+    activeTag = activeTag === tag ? null : tag;
+    render();
+  }
+
+  function clearFilter() {
+    activeTag = null;
+    document.getElementById('searchInput').value = '';
+    render();
+  }
+
+  function highlight(text, query) {
+    if (!query) return escHtml(text);
+    const parts = text.split(new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi'));
+    return parts.map(p => p.toLowerCase() === query.toLowerCase()
+      ? `<mark>${escHtml(p)}</mark>`
+      : escHtml(p)
+    ).join('');
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function renderTagInText(text, query) {
+    let html = highlight(text, query);
+    // colour inline #tags
+    html = html.replace(/(#[\w]+)/gi, m => {
+      const tag = m.toLowerCase();
+      const c = tagColor(tag);
+      return `<span class="inline-tag" style="color:${c}" onclick="setFilter('${tag}')">${m}</span>`;
+    });
+    return html;
+  }
+
+  function formatDate(iso) {
+    const d = new Date(iso);
+    const now = new Date();
+    const diff = (now - d) / 1000;
+    if (diff < 60) return 'just now';
+    if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+    if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+    if (diff < 604800) return Math.floor(diff/86400) + 'd ago';
+    return d.toLocaleDateString();
+  }
+
+  function render() {
+    const query = document.getElementById('searchInput').value.trim().toLowerCase();
+    const allTags = getAllTags();
+
+    // Tag filter bar
+    const tf = document.getElementById('tagFilters');
+    tf.innerHTML = allTags.map(tag => {
+      const c = tagColor(tag);
+      const count = notes.filter(n => n.tags.includes(tag)).length;
+      const active = activeTag === tag ? 'active' : '';
+      return `<span class="tag ${active}" style="background:${c}22;color:${c}" onclick="setFilter('${tag}')">
+        ${tag} <span class="count-badge">${count}</span>
+      </span>`;
+    }).join('');
+
+    document.getElementById('clearBtn').style.display = (activeTag || query) ? 'block' : 'none';
+
+    // Filter notes
+    let visible = notes.filter(n => {
+      const tagMatch = !activeTag || n.tags.includes(activeTag);
+      const textMatch = !query || n.text.toLowerCase().includes(query);
+      return tagMatch && textMatch;
+    });
+
+    // Stats
+    document.getElementById('stats').textContent =
+      visible.length === notes.length
+        ? `${notes.length} note${notes.length !== 1 ? 's' : ''}`
+        : `${visible.length} of ${notes.length} notes`;
+
+    // Notes
+    const list = document.getElementById('notesList');
+    if (visible.length === 0) {
+      list.innerHTML = `<div class="empty"><span>${notes.length ? '🔍' : '📝'}</span>${
+        notes.length ? 'No notes match your search.' : 'No notes yet. Write your first one above!'
+      }</div>`;
+      return;
+    }
+
+    list.innerHTML = visible.map(n => `
+      <div class="note-card">
+        <div class="note-body">${renderTagInText(n.text, query)}</div>
+        <div class="note-footer">
+          <div class="note-tags">
+            ${n.tags.map(t => {
+              const c = tagColor(t);
+              const active = activeTag === t ? 'active' : '';
+              return `<span class="tag ${active}" style="background:${c}22;color:${c}" onclick="setFilter('${t}')">${t}</span>`;
+            }).join('')}
+          </div>
+          <div class="note-time">
+            ${formatDate(n.created)}
+            <button class="btn-delete" onclick="deleteNote(${n.id})" title="Delete">✕</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(notes, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `quicknotes-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+  }
+
+  // Textarea live preview + enable button
+  document.getElementById('noteInput').addEventListener('input', function() {
+    const text = this.value.trim();
+    document.getElementById('addBtn').disabled = !text;
+    const tags = parseTags(this.value);
+    const preview = document.getElementById('tagPreview');
+    preview.innerHTML = tags.map(t => {
+      const c = tagColor(t);
+      return `<span class="tag" style="background:${c}22;color:${c}">${t}</span>`;
+    }).join('');
+  });
+
+  // Ctrl+Enter to add
+  document.getElementById('noteInput').addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') addNote();
+  });
+
+  render();
+</script>
+</body>
+</html>
