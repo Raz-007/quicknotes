@@ -481,6 +481,7 @@
     a.href = URL.createObjectURL(blob);
     a.download = `quicknotes-${new Date().toISOString().slice(0,10)}.json`;
     a.click();
+    URL.revokeObjectURL(a.href);
   }
 
   // Textarea live preview + enable button
